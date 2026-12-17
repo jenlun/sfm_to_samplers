@@ -17,7 +17,7 @@ It is built for SFM's own folder layouts only. It is not a general multisample c
 
 | | Status |
 |---|---|
-| E4B banks | Written by [mpc2emu](../mpc2emu)'s writer. That writer is hardware-verified on an **E4XT**, but its output has **not yet been tested on an E6400 Ultra**. |
+| E4B banks | Written by [mpc2emu](https://github.com/lentferj/mpc2emu)'s writer. That writer is hardware-verified on an **E4XT**, but its output has **not yet been tested on an E6400 Ultra**. |
 | EMU-fs `.hda` | Also built by mpc2emu, which has verified the layout on an E4XT. Here, the files read back byte-identical through vinsamlib. |
 | AKP programs | A **new writer**. Its layout follows ConvertWithMoss's AKP implementation. It has **not yet been loaded on an S6000**. |
 | E-mu FAT `.hda` | mpc2emu's FAT writers in the layout EOS 4.7 formats (FAT16 up to 1 GB, FAT32 above), with a `B.NNN-<Pack>` folder per pack. `fsck_msdos` finds it clean and the mounted banks are byte-identical. EOS's FAT16 layout was copied from a disk an E4XT formatted, but FAT32 has not been checked against one, and no FAT disk has been loaded on an E-mu yet. |
@@ -29,7 +29,11 @@ It is built for SFM's own folder layouts only. It is not a general multisample c
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,sheet]'
 ```
 
-You also need a checkout of `mpc2emu` next to this folder (`../mpc2emu`), or set `SFM2SAMP_MPC2EMU=/path/to/mpc2emu`.
+You also need a checkout of [mpc2emu](https://github.com/lentferj/mpc2emu) next to this folder, or set `SFM2SAMP_MPC2EMU=/path/to/mpc2emu`:
+
+```
+git clone https://github.com/lentferj/mpc2emu ../mpc2emu
+```
 
 ## Use
 
@@ -43,7 +47,7 @@ sfm2samp akai                       # out/akai/<Pack>/<Program>/ + out/images/ak
 sfm2samp sheet                      # out/SFM programs.pdf: printable catalogue with pack artwork
 ```
 
-`sheet` reads the finished disk images, so run it after `emu` and `akai`. For each pack it prints the pack's cover art, which E-mu and Akai disk and folder the pack is on, and every program with its E-mu bank number and name and its Akai program name. Printing the PDF needs Pillow (the `sheet` extra) and Google Chrome or Chromium. The HTML it prints from is saved next to the PDF. The E-mu locations are read with `../vinsamlib`; without it the bank numbers are left blank.
+`sheet` reads the finished disk images, so run it after `emu` and `akai`. For each pack it prints the pack's cover art, which E-mu and Akai disk and folder the pack is on, and every program with its E-mu bank number and name and its Akai program name. Printing the PDF needs Pillow (the `sheet` extra) and Google Chrome or Chromium. The HTML it prints from is saved next to the PDF. The E-mu locations are read with [VinSamLib](https://github.com/lentferj/VinSamLib) checked out as `../vinsamlib`; without it the bank numbers are left blank.
 
 The library location defaults to `/Volumes/Media/Sounds/Samples/Samples From Mars`; change it with `--library`.
 
@@ -120,4 +124,4 @@ sfm2samp/
 
 ## Licence
 
-GPL-2.0-or-later. It imports mpc2emu, which is GPL-2.0-or-later.
+GPL-2.0-or-later. It imports [mpc2emu](https://github.com/lentferj/mpc2emu), which is GPL-2.0-or-later.

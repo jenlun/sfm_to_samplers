@@ -152,3 +152,37 @@ def test_valid_83():
     assert _valid_83("README.TXT")
     assert not _valid_83("readme.txt")
     assert not _valid_83("LONGFILENAME.WAV")
+
+
+def test_emufs_cluster_size():
+    from sfm2samp.emu import emufs_cluster_mb
+    assert emufs_cluster_mb(1024) == 1
+    assert emufs_cluster_mb(2048) == 2
+    assert emufs_cluster_mb(4096) == 4
+
+
+def test_folded_blocks():
+    from sfm2samp.pitchfix import folded_blocks
+    # 1990 Bass: right, then two and three octaves low going up
+    seq = [0] * 10 + [-2] * 8 + [-3] * 6
+    assert folded_blocks(seq) == seq
+    # a slip and an unmeasured sample inside a block are absorbed
+    seq2 = [0] * 10 + [-2, -2, 0, -2, None, -2, -2] + [-3] * 6
+    assert folded_blocks(seq2) == [0] * 10 + [-2] * 7 + [-3] * 6
+    # steady presets, rising octaves and alternation are left alone
+    assert folded_blocks([0] * 20) is None
+    assert folded_blocks([0] * 8 + [1] * 8) is None
+    assert folded_blocks(([0] * 4 + [-1] * 4) * 3) is None
+
+
+def test_octave_of_detects_folded_sample():
+    import numpy as np
+    from sfm2samp.pitchfix import octave_of
+    sr = 44100
+    t = np.arange(int(1.2 * sr)) / sr
+    def saw(hz):
+        return sum(np.sin(2 * np.pi * hz * n * t) / n for n in range(1, 12)).astype(np.float32) * 0.3
+    c2 = 130.81                                   # MIDI 48 (C2 when C3 = 60)
+    assert octave_of(saw(c2), sr, 48) == 0          # C2 labelled C2
+    assert octave_of(saw(c2), sr, 72) == -2         # C2 labelled C4
+    assert octave_of(saw(c2 * 2), sr, 48) == 1      # C3 labelled C2

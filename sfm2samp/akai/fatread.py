@@ -1,12 +1,27 @@
 """Minimal FAT16 reader, used to check the images this package writes."""
 from __future__ import annotations
 
+import mmap
 import struct
 from pathlib import Path
 
 
 def read_tree(path: Path) -> dict[str, bytes]:
-    b = Path(path).read_bytes()
+    """Every file in the image with its contents."""
+    return _walk(path, True)
+
+
+def list_tree(path: Path) -> dict[str, int]:
+    """Every file in the image with its size, without reading the data."""
+    return _walk(path, False)
+
+
+def _walk(path: Path, with_data: bool) -> dict:
+    with open(path, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as b:
+        return _walk_mapped(b, with_data)
+
+
+def _walk_mapped(b, with_data: bool) -> dict:
     part = 0
     if b[510:512] == b"\x55\xaa" and b[0] != 0xEB and b[450] in (0x04, 0x06, 0x0E):
         part = struct.unpack_from("<I", b, 454)[0] * 512
@@ -26,7 +41,7 @@ def read_tree(path: Path) -> dict[str, bytes]:
             c = fat[c]
         return b"".join(out)
 
-    files: dict[str, bytes] = {}
+    files: dict = {}
 
     def walk(data: bytes, prefix: str) -> None:
         lfn: list[tuple[int, bytes]] = []
@@ -55,7 +70,10 @@ def read_tree(path: Path) -> dict[str, bytes]:
             if e[11] & 0x10:
                 walk(chain(cl), f"{prefix}{name}/")
             else:
-                files[prefix + name] = chain(cl)[:size] if size else b""
+                if not with_data:
+                    files[prefix + name] = size
+                else:
+                    files[prefix + name] = chain(cl)[:size] if size else b""
 
     walk(b[root_off:data_off], "")
     return files

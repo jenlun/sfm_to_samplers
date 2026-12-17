@@ -8,6 +8,7 @@ dependencies = ["numpy>=1.26", "soundfile>=0.12"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+sheet = ["pillow>=10"]
 
 [project.scripts]
 sfm2samp = "sfm2samp.cli:main"

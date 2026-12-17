@@ -14,6 +14,7 @@ import numpy as np
 
 from .model import Instrument, Region
 from .notes import midi_to_name
+from .pitchfix import fix_octaves
 from .reduce import Zone, plan_zones
 from .shorten import Caps, Shortened, shorten, to_int16
 from .wav import write_wav
@@ -28,6 +29,7 @@ class Settings:
     spacing: int = 3
     max_layers: int = 2
     caps: Caps = field(default_factory=Caps)
+    fix_octaves: bool = True       # correct octave-folded roots (see pitchfix.py)
 
 
 @dataclass
@@ -78,6 +80,7 @@ class PresetOut:
     cutoff_hz: float | None
     samples: list[SampleOut]
     zones: list[ZoneOut]
+    pitch_fix: str = ""            # what pitchfix changed, if anything
 
 
 def compact(name: str) -> str:
@@ -140,6 +143,9 @@ def choose(inst: Instrument, st: Settings, cache: _Cache) -> tuple[list[Zone], C
 
 def build_instrument(inst: Instrument, abbrev: str, out_root: Path, st: Settings,
                      used_names: set[str], used_programs: set[str] | None = None) -> PresetOut:
+    pitch_fix = ""
+    if st.fix_octaves:
+        inst, pitch_fix = fix_octaves(inst)
     cache = _Cache()
     zones, caps, spacing, size = choose(inst, st, cache)
     n_layers = len({(z.lovel, z.hivel) for z in zones})
@@ -176,7 +182,7 @@ def build_instrument(inst: Instrument, abbrev: str, out_root: Path, st: Settings
         caps=[caps.loop_s, caps.decay_s], src_bytes=_src_bytes(inst), bytes=size,
         attack=inst.attack, decay=inst.decay, sustain=inst.sustain, release=inst.release,
         vel_track=inst.vel_track, bend=inst.bend, cutoff_hz=inst.cutoff_hz,
-        samples=list(samples.values()), zones=zouts)
+        samples=list(samples.values()), zones=zouts, pitch_fix=pitch_fix)
     (dest / "preset.json").write_text(json.dumps(asdict(p), indent=1))
     return p
 

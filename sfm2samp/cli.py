@@ -71,7 +71,8 @@ def _build_pack(library: str, pack: PackInfo, out: str, st, preset_filter: list[
             "caps": f"{p.caps[0]:g}/{p.caps[1]:g}",
             "stereo": sum(1 for s in p.samples if s.channels == 2),
             "source_loops": hows.get("source-loop", 0), "auto_loops": hows.get("auto-loop", 0),
-            "cut": hows.get("cut", 0), "whole": hows.get("whole", 0)})
+            "cut": hows.get("cut", 0), "whole": hows.get("whole", 0),
+            "pitch_fix": p.pitch_fix})
     return pack.title, rows, errors
 
 
@@ -79,7 +80,7 @@ def cmd_build(a) -> None:
     from .build import Settings
     packs = _select(load_packs(a.packs_config), a.pack)
     st = Settings(max_mb=a.max_mb, spacing=a.spacing, max_layers=a.layers,
-                  caps=Caps(a.loop_seconds, a.decay_seconds))
+                  caps=Caps(a.loop_seconds, a.decay_seconds), fix_octaves=not a.no_octave_fix)
     out = Path(a.out)
     (out / "build").mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -141,6 +142,14 @@ def cmd_emu(a) -> None:
         print(f"  {pack:22} {len(banks[pack]):4} banks")
     if a.no_image:
         return
+    if a.fs == "fat":
+        dest = out / "images" / "emu-fat"
+        dest.mkdir(parents=True, exist_ok=True)
+        img = emu.build_fat_image(banks, dest / f"HD1_{a.label}.hda", a.label)
+        print(f"image {img}  ({img.stat().st_size >> 20} MB, FAT)")
+        return
+    if a.image_mb > emu.EMUFS_VERIFIED_MB:
+        print(f"note: EMU-fs disks above {emu.EMUFS_VERIFIED_MB} MB are not verified on hardware")
     imgs = emu.build_images(banks, out / "images" / "emu", a.label, a.image_mb)
     for i in imgs:
         print(f"image {i}  ({i.stat().st_size >> 20} MB)")
@@ -166,6 +175,16 @@ def cmd_akai(a) -> None:
         print(f"image {i}  ({i.stat().st_size >> 20} MB)")
 
 
+# ── catalogue ───────────────────────────────────────────────────────────────
+
+def cmd_sheet(a) -> None:
+    from .sheet import write_sheet
+    out = Path(a.out)
+    dest = Path(a.pdf) if a.pdf else out / "SFM programs.pdf"
+    write_sheet(out, a.library, load_packs(a.packs_config), dest)
+    print(f"sheet {dest}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="sfm2samp", description=__doc__)
     ap.add_argument("--library", type=Path, default=DEFAULT_LIBRARY,
@@ -188,12 +207,17 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--layers", type=int, default=2, help="max velocity layers (default 2)")
     b.add_argument("--loop-seconds", type=float, default=3.0, help="length cap for looped samples")
     b.add_argument("--decay-seconds", type=float, default=4.0, help="length cap for unlooped samples")
+    b.add_argument("--no-octave-fix", action="store_true",
+                   help="keep the pack's roots even where samples sound octaves off")
     b.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
     b.set_defaults(fn=cmd_build)
 
-    e = sub.add_parser("emu", help="write E4B banks and EMU-fs .hda images")
+    e = sub.add_parser("emu", help="write E4B banks and .hda images (EMU-fs or FAT)")
     e.add_argument("--pack", action="append")
-    e.add_argument("--image-mb", type=int, default=2048)
+    e.add_argument("--fs", choices=("emu", "fat"), default="emu",
+                   help="emu: EMU-fs disks, any EOS (default); fat: one FAT disk, EOS 4.7+")
+    e.add_argument("--image-mb", type=int, default=4096,
+                   help="EMU-fs disk size cap (default 4096, the largest verified)")
     e.add_argument("--label", default="SFM")
     e.add_argument("--no-image", action="store_true")
     e.set_defaults(fn=cmd_emu)
@@ -206,6 +230,10 @@ def main(argv: list[str] | None = None) -> None:
     k.add_argument("--label", default="SFM")
     k.add_argument("--no-image", action="store_true")
     k.set_defaults(fn=cmd_akai)
+
+    c = sub.add_parser("sheet", help="PDF catalogue of the programs with pack artwork")
+    c.add_argument("--pdf", help="output file (default: <out>/SFM programs.pdf)")
+    c.set_defaults(fn=cmd_sheet)
 
     a = ap.parse_args(argv)
     a.fn(a)

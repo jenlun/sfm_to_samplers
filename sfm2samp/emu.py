@@ -100,6 +100,72 @@ def write_bank(folder: Path, out_dir: Path) -> Path:
     return dest
 
 
+EMUFS_VERIFIED_MB = 4096     # largest EMU-fs disk mpc2emu has checked on hardware
+
+
+def emufs_cluster_mb(disk_mb: int) -> float:
+    """Cluster size EOS uses on an EMU-fs disk of this size (mpc2emu's rule)."""
+    blocks = disk_mb * 2048
+    cse = 4
+    while (blocks - 182) // (1 << (15 + cse - 9)) > 1023:
+        cse += 1
+    return (1 << (15 + cse)) / 2**20
+
+
+def fat_name(s: str) -> str:
+    return re.sub(r'[\\/:*?"<>|]', "_", s).strip()
+
+
+def build_fat_image(pack_banks: dict[str, list[Path]], path: Path, label: str) -> Path:
+    """One FAT disk in EOS 4.7's own layout (FAT16 up to 1 GB, FAT32 above):
+    a B.NNN-<Pack> folder per pack holding B.NNN-<bank>.E4B files."""
+    from writers.fat16 import format_new as fat16
+    from writers.fat32 import format_new as fat32
+    clus = 32 * 1024
+    need = sum(-(-f.stat().st_size // clus) * clus for bs in pack_banks.values() for f in bs)
+    need += (len(pack_banks) + 64) * clus
+    size_mb = max(512, -(-int(need * 1.03 / 2**20) // 128) * 128)
+    if path.exists():
+        path.unlink()
+    fs = (fat32 if size_mb > 1024 else fat16)(str(path), size_mb, label)
+    try:
+        for i, (pack, banks) in enumerate(pack_banks.items()):
+            folder = fs.makedir(f"B.{i:03d}-{fat_name(pack)}")
+            for j, b in enumerate(banks):
+                fs.add_file(str(b), f"B.{j:03d}-{fat_name(b.stem)}.E4B", folder)
+    finally:
+        fs.close()
+    if size_mb > 1024:
+        _fix_fsinfo(path)
+    return path
+
+
+def _fix_fsinfo(path: Path) -> None:
+    """mpc2emu's FAT32 writer leaves the FSInfo free-cluster count at its
+    freshly formatted value; recount it from the FAT (primary and backup)."""
+    import array
+    import struct
+    with open(path, "r+b") as f:
+        f.seek(0x1BE + 8)
+        part = struct.unpack("<I", f.read(4))[0] * 512
+        f.seek(part)
+        bs = f.read(512)
+        spc, rsvd, nfats = bs[13], *struct.unpack_from("<HB", bs, 14)
+        tot, fatsz = struct.unpack_from("<I", bs, 32)[0], struct.unpack_from("<I", bs, 36)[0]
+        info = struct.unpack_from("<H", bs, 48)[0]
+        n = (tot - rsvd - nfats * fatsz) // spc
+        f.seek(part + rsvd * 512)
+        fat = array.array("I", f.read((n + 2) * 4))
+        free = [i for i in range(2, n + 2) if fat[i] & 0x0FFFFFFF == 0]
+        rec = struct.pack("<II", len(free), free[0] if free else 0xFFFFFFFF)
+        for sec in (info, info + 6):
+            f.seek(part + sec * 512)
+            blk = f.read(512)
+            if blk[:4] == b"RRaA" and blk[484:488] == b"rrAa":
+                f.seek(part + sec * 512 + 488)
+                f.write(rec)
+
+
 def build_images(pack_banks: dict[str, list[Path]], out_dir: Path, label: str,
                  max_mb: int = 2048) -> list[Path]:
     """Bin-pack packs into EMU-fs images of at most `max_mb`, one folder per pack
@@ -114,9 +180,9 @@ def build_images(pack_banks: dict[str, list[Path]], out_dir: Path, label: str,
             name = pack if len(chunks) == 1 else f"{pack[:13]} {n}"
             folders.append((name[:16], c))
 
-    # EMU-fs caps a disk at 1023 clusters, so a 2 GB disk has 2 MB clusters:
-    # count every bank rounded up to whole clusters.
-    clus = max(1, max_mb // 1023 + (max_mb % 1023 > 0))
+    # EMU-fs caps a disk at 1023 clusters, so the cluster grows with the disk
+    # (1 MB at 1 GB, 4 MB at 4 GB): count every bank rounded up to whole clusters.
+    clus = emufs_cluster_mb(max_mb)
 
     def mb(files):
         return sum(math.ceil(f.stat().st_size / 2**20 / clus) * clus for f in files)
@@ -129,6 +195,8 @@ def build_images(pack_banks: dict[str, list[Path]], out_dir: Path, label: str,
 
     out = []
     out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob(f"HD*_{label}.hda"):
+        old.unlink()
     for i, img in enumerate(images, 1):
         files = [b for _, bs in img for b in bs]
         size = max(256, auto_hda_size_mb([str(f) for f in files], fs="emu"))

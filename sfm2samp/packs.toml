@@ -1,0 +1,64 @@
+# Melodic Samples From Mars packs the converter handles, keyed by folder name.
+# abbrev: short tag used in E-mu bank names (<= 4 chars).
+# exclude: extra regexes matched against "category/preset" (case-insensitive).
+
+[defaults]
+exclude = ["drum", "\\bkits?\\b", "perc", "loop", "one ?shots?", "individual hits", "hits"]
+
+[packs."101 From Mars"]
+abbrev = "101"
+[packs."2600 From Mars"]
+abbrev = "2600"
+[packs."Analog Tape Synths From Mars - Samples From Mars"]
+abbrev = "ATS"
+files = "Logic EXS"   # no presets: one WAV folder per instrument
+[packs."Arp Omni From Mars"]
+abbrev = "OMNI"
+[packs."DX100 From Mars"]
+abbrev = "DX1"
+[packs."Junos From Mars"]
+abbrev = "JUN"
+[packs."Micro From Mars"]
+abbrev = "MIC"
+[packs."Mini From Mars"]
+abbrev = "MINI"
+[packs."MS10 From Mars"]
+abbrev = "MS10"
+[packs."OB From Mars"]
+abbrev = "OB"
+[packs."SH5 From Mars"]
+abbrev = "SH5"
+[packs."Sid From Mars"]
+abbrev = "SID"
+[packs."SYS100M From Mars"]
+abbrev = "SYS"
+[packs."Voyetra From Mars"]
+abbrev = "VOY"
+[packs."VP330 From Mars"]
+abbrev = "VP3"
+[packs."Wasp From Mars"]
+abbrev = "WASP"
+[packs."Soviet Synths From Mars"]
+abbrev = "SOV"
+[packs."Polaris From Mars"]
+abbrev = "POL"
+[packs."Emulator From Mars"]
+abbrev = "EMU"
+[packs."Mirage From Mars"]
+abbrev = "MIR"
+[packs."Kawaii Dreams From Mars"]
+abbrev = "KAW"
+[packs."360 From Mars"]
+abbrev = "360"
+[packs."S612 From Mars"]
+abbrev = "S612"
+[packs."S950 Snacks From Mars"]
+abbrev = "S950"
+[packs."SP1200 From Mars"]
+abbrev = "SP12"
+[packs."SK1 From Mars"]
+abbrev = "SK1"
+[packs."Acid From Mars"]
+abbrev = "ACID"
+[packs."Synare From Mars"]
+abbrev = "SYN"

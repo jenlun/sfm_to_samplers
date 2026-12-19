@@ -48,7 +48,12 @@ class AkpKeygroup:
     release: int = 15
     cutoff: int = 100      # 0..100
     resonance: int = 0     # 0..12
-    filter_mode: int = 0   # 0 = 2-pole LP
+    filter_mode: int = 0   # 0 = 2-pole LP, 3 = 2-pole BP, 7 = 2-pole HP
+    fenv_attack: int = 0   # filter envelope, 0..100 envelope units
+    fenv_decay: int = 50
+    fenv_sustain: int = 100
+    fenv_release: int = 15
+    fenv_depth: int = 0    # -100..100, filter envelope -> cutoff
 
 
 @dataclass
@@ -140,9 +145,12 @@ def _env_amp(kg: AkpKeygroup) -> bytes:
     return bytes(b)
 
 
-def _env_filter() -> bytes:
+def _env_filter(kg: AkpKeygroup) -> bytes:
+    """Second 'env ' chunk; its byte 9 is the envelope's depth into the cutoff
+    (ConvertWithMoss AkpEnvelope: S5000/S6000 keep it here, not in 'filt')."""
     b = bytearray(18)
-    b[0], b[1], b[3], b[4], b[7] = 1, 0, 50, 15, 100
+    b[0], b[1], b[3], b[4], b[7] = 1, kg.fenv_attack, kg.fenv_decay, kg.fenv_release, kg.fenv_sustain
+    b[9] = _s8(max(-100, min(100, kg.fenv_depth)))
     return bytes(b)
 
 
@@ -194,7 +202,7 @@ def write_akp(p: AkpProgram, gen: int = 1) -> bytes:
             raise ValueError("a keygroup holds at most 4 zones")
         zones = kg.zones + [None] * (4 - len(kg.zones))
         sub = (_chunk(b"kloc", _kloc(v_kloc, kg)) + _chunk(b"env ", _env_amp(kg))
-               + _chunk(b"env ", _env_filter()) + _chunk(b"env ", _env_aux())
+               + _chunk(b"env ", _env_filter(kg)) + _chunk(b"env ", _env_aux())
                + _chunk(b"filt", _filt(v_filt, kg))
                + b"".join(_chunk(b"zone", _zone(v_zone, z)) for z in zones))
         body.append(_chunk(b"kgrp", sub))
